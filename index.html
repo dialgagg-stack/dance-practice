@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>ダンス練習プレーヤー</title>
+<style>
+/* VOICE everyday practice tool; the video and the current step name are the point
+   IDEA a rehearsal room: the video is the mirror, the step list is the choreographer's cue sheet
+   PICTURE the YouTube video large, current step name over it, a step timeline bar under it
+   COLOUR deep indigo stage around the video, white/near-black page, coral for "now", blue for done
+   TYPE system Japanese sans (offline friendly), heavy weight for the step name
+   LAYOUT laptop: video left, cue sheet right; phone: video, controls, cue sheet */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f0e17);--ink:light-dark(#191629,#ece9f6);--mut:light-dark(#5b5770,#a9a4bf);--line:light-dark(#e2dfec,#2c2943);--pan:light-dark(#f5f3fb,#181626);--pri:light-dark(#2a2550,#c9c3ff);--onpri:light-dark(#ffffff,#16132a);--now:#ff5a4e;--nowbg:light-dark(#ffe9e6,#3a1f26);--done:#4da3ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;overflow-x:clip}
+.wrap{max-width:1300px;margin:0 auto;padding:20px max(3vw,16px) 40px}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:14px}
+h1{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0;flex:1 1 auto}
+select,input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px}
+select{min-height:44px;max-width:100%}
+.main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;align-items:start}
+.stage{background:#1b1830;border-radius:16px;padding:10px;position:relative}
+.vid{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}
+.vid.mir #ytbox{transform:scaleX(-1)}
+#ytbox,#ytbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cap{position:absolute;left:0;right:0;top:0;padding:10px 14px;background:linear-gradient(#000c,#0000);color:#fff;pointer-events:none;display:flex;gap:10px;align-items:baseline}
+#capn{font-weight:800;font-size:clamp(20px,3.2vw,32px);line-height:1.2;text-shadow:0 2px 6px #000}
+#capi{font-size:14px;color:#ffd2cc}
+.bar{position:relative;height:30px;margin-top:10px;border-radius:8px;background:#2c2848;cursor:pointer;overflow:hidden}
+.bar .sg{position:absolute;top:4px;bottom:4px;border-radius:5px;background:#5b5390}
+.bar .sg.on{background:var(--now)}
+.bar .sg.ok{background:var(--done)}
+.bar .ph{position:absolute;top:0;bottom:0;width:2px;background:#fff}
+.tm{display:flex;justify-content:space-between;color:#cfc9ea;font-size:13px;margin-top:4px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--pan)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--onpri)}
+.btn[aria-pressed=true]{border-color:var(--now);box-shadow:inset 0 0 0 1px var(--now);background:var(--nowbg)}
+.btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,li:focus-visible{outline:3px solid var(--now);outline-offset:2px}
+.grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.grp span{font-size:14px;color:var(--mut);margin-right:2px}
+.grp .btn{padding:0 10px;font-weight:400}
+.side h2{font-size:20px;margin:0 0 4px}
+.note{color:var(--mut);font-size:14px;margin:0 0 10px}
+ol.steps{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.steps li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;padding:10px 8px;border-bottom:1px solid var(--line);border-radius:8px;cursor:pointer;align-items:start}
+.steps li.on{background:var(--nowbg)}
+.num{font-weight:800;width:1.8em;height:1.8em;border-radius:50%;display:grid;place-items:center;background:var(--pan);font-size:14px}
+li.on .num{background:var(--now);color:#fff}
+li.ok .num{background:var(--done);color:#fff}
+.nm{font-weight:700}
+.rg{font-size:13px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ds{grid-column:2/4;font-size:14px;color:var(--mut)}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);white-space:nowrap;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--done)}
+.prog{font-size:14px;margin:8px 0 12px}
+.ed{display:grid;gap:6px;grid-column:1/4;padding-top:6px}
+.ed .r{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ed input.t{width:6.5em}
+.ed input.n{flex:1 1 12em}
+.ed textarea{width:100%;min-height:56px}
+.ed .btn{min-height:38px;font-size:14px;font-weight:400;padding:0 10px}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:700;min-height:36px}
+.box{display:grid;gap:8px;margin-top:8px}
+textarea.io{min-height:120px;width:100%;font-family:Consolas,monospace;font-size:13px}
+kbd{font:12px Consolas,monospace;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.help{font-size:13px;color:var(--mut);margin-top:10px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>ダンス練習プレーヤー</h1>
+  <select id="lesson" aria-label="レッスンを選ぶ"></select>
+</header>
+
+<div class="main">
+  <div>
+    <div class="stage">
+      <div class="vid" id="vid">
+        <div id="ytbox"><div id="yt"></div></div>
+        <div class="cap"><span id="capn">読み込み中…</span><span id="capi"></span></div>
+      </div>
+      <div class="bar" id="bar" title="クリックでその位置へ"></div>
+      <div class="tm"><span id="tnow">0:00</span><span id="tdur">0:00</span></div>
+    </div>
+    <div class="ctl">
+      <button class="btn" id="prev" title="前のステップ（←）">◀ 前</button>
+      <button class="btn pri" id="play" title="再生／停止（Space）">再生</button>
+      <button class="btn" id="next" title="次のステップ（→）">次 ▶</button>
+      <button class="btn" id="loop" aria-pressed="true" title="ループ（L）">ステップをループ</button>
+      <button class="btn" id="mir" aria-pressed="true" title="鏡（M）">鏡</button>
+      <div class="grp"><span>速さ</span>
+        <button class="btn" data-r="0.25">0.25</button><button class="btn" data-r="0.5">0.5</button><button class="btn" data-r="0.75">0.75</button><button class="btn" data-r="1">1</button>
+      </div>
+      <div class="grp"><span>前置き</span>
+        <button class="btn" data-l="0">0秒</button><button class="btn" data-l="2">2秒</button>
+      </div>
+    </div>
+    <p class="help"><kbd>Space</kbd> 再生・停止　<kbd>←</kbd><kbd>→</kbd> ステップ移動　<kbd>L</kbd> ループ　<kbd>M</kbd> 鏡　<kbd>1</kbd>〜<kbd>4</kbd> 速さ。「前置き」はループで戻るとき、少し手前から始めて入りをつかみやすくします。</p>
+  </div>
+
+  <div class="side">
+    <h2 id="ltitle"></h2>
+    <p class="note" id="lnote"></p>
+    <div class="prog" id="prog"></div>
+    <ol class="steps" id="steps"></ol>
+    <div class="ctl">
+      <button class="btn" id="edit" aria-pressed="false">区切りを編集</button>
+      <button class="btn" id="add">今の位置にステップを追加</button>
+    </div>
+
+    <details>
+      <summary>新しい動画を追加</summary>
+      <div class="box">
+        <input id="nurl" placeholder="YouTube のURL" aria-label="YouTube のURL">
+        <input id="ntitle" placeholder="名前（例：好きな曲のサビ）" aria-label="レッスンの名前">
+        <button class="btn" id="nadd">追加する</button>
+        <p class="note" id="nmsg"></p>
+      </div>
+    </details>
+    <details>
+      <summary>データの書き出し・読み込み</summary>
+      <div class="box">
+        <p class="note">このレッスンの区切りをテキストにします。Claude に貼れば、続きを手伝ってもらえます。</p>
+        <textarea class="io" id="io" aria-label="レッスンデータ"></textarea>
+        <div class="ctl" style="margin-top:0">
+          <button class="btn" id="exp">書き出す</button>
+          <button class="btn" id="imp">読み込む</button>
+          <button class="btn" id="reset">このレッスンを最初の状態に戻す</button>
+        </div>
+        <p class="note" id="iomsg"></p>
+      </div>
+    </details>
+  </div>
+</div>
+</div>
+
+<script src="lessons.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(s%1?1:0)};
+const parseT=v=>{v=String(v).trim();if(v.includes(':')){const[a,b]=v.split(':');return(+a)*60+(+b)}return +v};
+const vidId=u=>{const m=String(u).match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);return m?m[1]:(/^[\w-]{11}$/.test(u.trim())?u.trim():null)};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+let saved=load('dp-lessons',{});           // id -> lesson（編集・追加分）
+let done=load('dp-done',{});               // id -> [覚えたステップ番号]
+let pref=Object.assign({rate:.5,lead:0,loop:true,mir:true,cur:null},load('dp-pref',{}));
+const base=()=>(window.LESSONS||[]);
+const all=()=>{const m=new Map(base().map(l=>[l.id,l]));for(const id in saved)m.set(id,saved[id]);return[...m.values()]};
+let L=null,cur=0,player=null,ready=false,editing=false,playing=false;
+
+function pick(id){
+  const ls=all();L=JSON.parse(JSON.stringify(ls.find(l=>l.id===id)||ls[0]));
+  L.steps.sort((a,b)=>a.s-b.s);cur=0;pref.cur=L.id;store('dp-pref',pref);
+  $('lesson').innerHTML=ls.map(l=>`<option value="${esc(l.id)}"${l.id===L.id?' selected':''}>${esc(l.title)}</option>`).join('');
+  $('ltitle').textContent=L.title;$('lnote').textContent=L.note||'';
+  render();
+  if(ready){player.cueVideoById({videoId:L.video,startSeconds:L.steps[0]?.s||0});setTimeout(()=>player.setPlaybackRate(pref.rate),400)}
+}
+function persist(){saved[L.id]=JSON.parse(JSON.stringify(L));store('dp-lessons',saved)}
+const dn=()=>done[L.id]||(done[L.id]=[]);
+
+function render(){
+  const d=dn();
+  $('steps').innerHTML=L.steps.map((s,i)=>`<li tabindex="0" data-i="${i}" class="${i===cur?'on':''} ${d.includes(i)?'ok':''}">
+    <span class="num">${i+1}</span><span class="nm">${esc(s.name)}</span>
+    <label class="chk" onclick="event.stopPropagation()"><input type="checkbox" data-k="${i}" ${d.includes(i)?'checked':''}>覚えた</label>
+    <span class="ds"><span class="rg">${fmt(s.s)}〜${fmt(s.e)}</span>　${esc(s.desc)}</span>
+    ${editing&&i===cur?`<div class="ed" onclick="event.stopPropagation()">
+      <div class="r"><input class="n" id="en" value="${esc(s.name)}" aria-label="ステップ名"></div>
+      <div class="r">開始 <input class="t" id="es" value="${fmt(s.s)}" aria-label="開始"><button class="btn" id="esn">今の位置</button>
+      終了 <input class="t" id="ee" value="${fmt(s.e)}" aria-label="終了"><button class="btn" id="een">今の位置</button></div>
+      <textarea id="ec" aria-label="説明">${esc(s.desc)}</textarea>
+      <div class="r"><button class="btn" id="esv">保存</button><button class="btn" id="edl">このステップを削除</button></div></div>`:''}
+  </li>`).join('')||'<li>ステップがまだありません。動画を再生して「今の位置にステップを追加」を押してください。</li>';
+  $('prog').textContent=L.steps.length?`覚えたステップ ${d.length} / ${L.steps.length}`:'';
+  drawBar();cap();
+  [...$('steps').querySelectorAll('li[data-i]')].forEach(li=>{
+    const go=()=>{cur=+li.dataset.i;jump(true)};
+    li.onclick=go;li.onkeydown=e=>{if(e.key==='Enter'&&e.target===li){e.preventDefault();go()}};
+  });
+  [...$('steps').querySelectorAll('input[data-k]')].forEach(c=>c.onchange=()=>{const k=+c.dataset.k,a=dn();const j=a.indexOf(k);if(c.checked&&j<0)a.push(k);if(!c.checked&&j>=0)a.splice(j,1);store('dp-done',done);render()});
+  if(editing&&L.steps[cur]){
+    $('esn').onclick=()=>$('es').value=fmt(now());$('een').onclick=()=>$('ee').value=fmt(now());
+    $('esv').onclick=()=>{const s=L.steps[cur],a=parseT($('es').value),b=parseT($('ee').value);if(!(b>a)){alertMsg('終了は開始より後にしてください');return}
+      Object.assign(s,{name:$('en').value.trim()||'名前なし',desc:$('ec').value.trim(),s:a,e:b});L.steps.sort((x,y)=>x.s-y.s);cur=L.steps.indexOf(s);persist();render()};
+    $('edl').onclick=()=>{L.steps.splice(cur,1);done[L.id]=[];store('dp-done',done);cur=Math.max(0,cur-1);persist();render()};
+  }
+}
+function alertMsg(m){$('capi').textContent=m;setTimeout(cap,2500)}
+function drawBar(){
+  const D=dur(),d=dn();if(!D){$('bar').innerHTML='';return}
+  $('bar').innerHTML=L.steps.map((s,i)=>`<div class="sg ${i===cur?'on':d.includes(i)?'ok':''}" style="left:${s.s/D*100}%;width:${Math.max(.5,(s.e-s.s)/D*100)}%"></div>`).join('')+`<div class="ph" id="ph"></div>`;
+}
+function cap(){const s=L.steps[cur];$('capn').textContent=s?`${cur+1}. ${s.name}`:L.title;$('capi').textContent=s?`${fmt(s.s)}〜${fmt(s.e)}`:''}
+const now=()=>ready?player.getCurrentTime():0;
+const dur=()=>ready?player.getDuration():0;
+function jump(play){const s=L.steps[cur];if(!s||!ready)return;player.seekTo(Math.max(0,s.s-pref.lead),true);if(play)player.playVideo();render()}
+
+function setRate(r){pref.rate=r;store('dp-pref',pref);if(ready)player.setPlaybackRate(r);document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===r))}
+function setLead(v){pref.lead=v;store('dp-pref',pref);document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===v))}
+function setLoop(v){pref.loop=v;store('dp-pref',pref);$('loop').setAttribute('aria-pressed',v)}
+function setMir(v){pref.mir=v;store('dp-pref',pref);$('mir').setAttribute('aria-pressed',v);$('vid').classList.toggle('mir',v)}
+
+setInterval(()=>{
+  if(!ready||!L)return;const t=now(),D=dur();
+  $('tnow').textContent=fmt(t);$('tdur').textContent=fmt(D);
+  const ph=$('ph');if(ph&&D)ph.style.left=(t/D*100)+'%';else if(D&&!ph)drawBar();
+  const s=L.steps[cur];
+  if(playing&&pref.loop&&s&&t>=s.e){player.seekTo(Math.max(0,s.s-pref.lead),true);return}
+  if(!pref.loop){const i=L.steps.findIndex(x=>t>=x.s&&t<x.e);if(i>=0&&i!==cur){cur=i;render()}}
+},100);
+
+window.onYouTubeIframeAPIReady=()=>{
+  player=new YT.Player('yt',{videoId:L.video,playerVars:{rel:0,playsinline:1,modestbranding:1,controls:0,disablekb:1,origin:location.origin,start:Math.floor(L.steps[0]?.s||0)},
+    events:{onReady:()=>{ready=true;player.setPlaybackRate(pref.rate);drawBar();cap()},
+      onStateChange:e=>{playing=e.data===1;$('play').textContent=playing?'停止':'再生'},
+      onError:e=>{$('capn').textContent='動画を読み込めませんでした（エラー '+e.data+'）';$('capi').textContent='埋め込みが禁止された動画の可能性があります'}}});
+};
+
+$('lesson').onchange=e=>pick(e.target.value);
+$('play').onclick=()=>{if(!ready)return;playing?player.pauseVideo():player.playVideo()};
+$('prev').onclick=()=>{cur=Math.max(0,cur-1);jump(true)};
+$('next').onclick=()=>{cur=Math.min(L.steps.length-1,cur+1);jump(true)};
+$('loop').onclick=()=>setLoop(!pref.loop);
+$('mir').onclick=()=>setMir(!pref.mir);
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>setRate(+b.dataset.r));
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>setLead(+b.dataset.l));
+$('bar').onclick=e=>{if(!ready)return;const r=$('bar').getBoundingClientRect(),t=(e.clientX-r.left)/r.width*dur();player.seekTo(t,true);const i=L.steps.findIndex(x=>t>=x.s&&t<x.e);if(i>=0){cur=i;render()}};
+$('edit').onclick=()=>{editing=!editing;$('edit').setAttribute('aria-pressed',editing);render()};
+$('add').onclick=()=>{const t=now();L.steps.push({s:+t.toFixed(1),e:+(t+8).toFixed(1),name:'新しいステップ',desc:''});L.steps.sort((a,b)=>a.s-b.s);cur=L.steps.findIndex(x=>x.s===+t.toFixed(1));editing=true;$('edit').setAttribute('aria-pressed',true);persist();render()};
+$('nadd').onclick=()=>{const id=vidId($('nurl').value);if(!id){$('nmsg').textContent='YouTube のURLを読み取れませんでした。';return}
+  const l={id:id+'-'+Date.now().toString(36),title:$('ntitle').value.trim()||'新しいレッスン',video:id,note:'',steps:[]};saved[l.id]=l;store('dp-lessons',saved);$('nmsg').textContent='追加しました。';$('nurl').value='';$('ntitle').value='';pick(l.id)};
+$('exp').onclick=()=>{$('io').value=JSON.stringify(L,null,1);$('io').select();$('iomsg').textContent='選択しました。Ctrl+C でコピーできます。'};
+$('imp').onclick=()=>{try{const l=JSON.parse($('io').value);if(!l.video||!Array.isArray(l.steps))throw 0;l.id=l.id||l.video;l.title=l.title||'読み込んだレッスン';saved[l.id]=l;store('dp-lessons',saved);$('iomsg').textContent='読み込みました。';pick(l.id)}catch(e){$('iomsg').textContent='読み込めませんでした。書き出したテキストをそのまま貼ってください。'}};
+$('reset').onclick=()=>{if(!base().some(l=>l.id===L.id)){$('iomsg').textContent='自分で追加したレッスンは戻す元がありません。';return}delete saved[L.id];store('dp-lessons',saved);pick(L.id);$('iomsg').textContent='最初の状態に戻しました。'};
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea,select'))return;
+  if(e.code==='Space'){e.preventDefault();$('play').click()}
+  else if(e.key==='ArrowLeft'){e.preventDefault();$('prev').click()}
+  else if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}
+  else if(e.key==='l'||e.key==='L')$('loop').click();
+  else if(e.key==='m'||e.key==='M')$('mir').click();
+  else if('1234'.includes(e.key)&&e.key)setRate([.25,.5,.75,1][+e.key-1]);
+});
+
+setRate(pref.rate);setLead(pref.lead);setLoop(pref.loop);setMir(pref.mir);
+pick(pref.cur);
+const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.body.appendChild(tag);
+}
+</script>
+</body>
+</html>
