@@ -70,6 +70,15 @@ summary{cursor:pointer;font-weight:700;min-height:36px}
 textarea.io{min-height:120px;width:100%;font-family:Consolas,monospace;font-size:13px}
 kbd{font:12px Consolas,monospace;border:1px solid var(--line);border-radius:4px;padding:0 5px}
 .help{font-size:13px;color:var(--mut);margin-top:10px}
+.fsbar{display:none;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.fsbar .btn{min-height:44px;background:#2c2848;color:#fff;border-color:#4a4470}
+.stage.fs{position:fixed;inset:0;z-index:50;border-radius:0;padding:8px;background:#000;display:flex;flex-direction:column;justify-content:center;width:100vw;height:100vh;height:100dvh}
+.stage.fs .vid,.stage.fs .bar{width:min(100%,calc((100dvh - 86px)*16/9));margin-left:auto;margin-right:auto}
+.stage.fs .bar{height:16px;margin-top:6px}
+.stage.fs .tm{display:none}
+.stage.fs .fsbar{margin-top:6px}
+.stage.fs .fsbar{display:flex}
+body.fsl{overflow:hidden}
 @media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
@@ -82,13 +91,21 @@ kbd{font:12px Consolas,monospace;border:1px solid var(--line);border-radius:4px;
 
 <div class="main">
   <div>
-    <div class="stage">
+    <div class="stage" id="stage">
       <div class="vid" id="vid">
         <div id="ytbox"><div id="yt"></div></div>
         <div class="cap"><span id="capn">読み込み中…</span><span id="capi"></span></div>
       </div>
       <div class="bar" id="bar" title="クリックでその位置へ"></div>
       <div class="tm"><span id="tnow">0:00</span><span id="tdur">0:00</span></div>
+      <div class="fsbar">
+        <button class="btn" id="fprev" aria-label="前のステップ">◀</button>
+        <button class="btn" id="fplay">再生</button>
+        <button class="btn" id="fnext" aria-label="次のステップ">▶</button>
+        <button class="btn" id="frate" title="速さを切り替え">0.5倍</button>
+        <button class="btn" id="fmir">鏡</button>
+        <button class="btn" id="fexit">全画面を閉じる</button>
+      </div>
     </div>
     <div class="ctl">
       <button class="btn" id="prev" title="前のステップ（←）">◀ 前</button>
@@ -96,6 +113,7 @@ kbd{font:12px Consolas,monospace;border:1px solid var(--line);border-radius:4px;
       <button class="btn" id="next" title="次のステップ（→）">次 ▶</button>
       <button class="btn" id="loop" aria-pressed="true" title="ループ（L）">ステップをループ</button>
       <button class="btn" id="mir" aria-pressed="true" title="鏡（M）">鏡</button>
+      <button class="btn" id="fs" title="全画面（F）">全画面</button>
       <div class="grp"><span>速さ</span>
         <button class="btn" data-r="0.25">0.25</button><button class="btn" data-r="0.5">0.5</button><button class="btn" data-r="0.75">0.75</button><button class="btn" data-r="1">1</button>
       </div>
@@ -208,7 +226,7 @@ const now=()=>ready?player.getCurrentTime():0;
 const dur=()=>ready?player.getDuration():0;
 function jump(play){const s=L.steps[cur];if(!s||!ready)return;player.seekTo(Math.max(0,s.s-pref.lead),true);if(play)player.playVideo();render()}
 
-function setRate(r){pref.rate=r;store('dp-pref',pref);if(ready)player.setPlaybackRate(r);document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===r))}
+function setRate(r){pref.rate=r;store('dp-pref',pref);if(ready)player.setPlaybackRate(r);$('frate').textContent=r+'倍';document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===r))}
 function setLead(v){pref.lead=v;store('dp-pref',pref);document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===v))}
 function setLoop(v){pref.loop=v;store('dp-pref',pref);$('loop').setAttribute('aria-pressed',v)}
 function setMir(v){pref.mir=v;store('dp-pref',pref);$('mir').setAttribute('aria-pressed',v);$('vid').classList.toggle('mir',v)}
@@ -225,9 +243,31 @@ setInterval(()=>{
 window.onYouTubeIframeAPIReady=()=>{
   player=new YT.Player('yt',{videoId:L.video,playerVars:{rel:0,playsinline:1,modestbranding:1,controls:0,disablekb:1,origin:location.origin,start:Math.floor(L.steps[0]?.s||0)},
     events:{onReady:()=>{ready=true;player.setPlaybackRate(pref.rate);drawBar();cap()},
-      onStateChange:e=>{playing=e.data===1;$('play').textContent=playing?'停止':'再生'},
+      onStateChange:e=>{playing=e.data===1;$('play').textContent=$('fplay').textContent=playing?'停止':'再生'},
       onError:e=>{$('capn').textContent='動画を読み込めませんでした（エラー '+e.data+'）';$('capi').textContent='埋め込みが禁止された動画の可能性があります'}}});
 };
+
+// 全画面：使える端末では本物の全画面にし、使えない端末（iPhone など）では画面いっぱいに広げる
+function enterFs(){
+  const st=$('stage');st.classList.add('fs');document.body.classList.add('fsl');
+  const rq=st.requestFullscreen||st.webkitRequestFullscreen;
+  if(rq){try{const p=rq.call(st);if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}}
+}
+function exitFs(){
+  $('stage').classList.remove('fs');document.body.classList.remove('fsl');
+  const fe=document.fullscreenElement||document.webkitFullscreenElement;
+  if(fe){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
+  try{screen.orientation.unlock()}catch(e){}
+}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)exitFs()});
+document.addEventListener('webkitfullscreenchange',()=>{if(!document.webkitFullscreenElement)exitFs()});
+$('fs').onclick=()=>$('stage').classList.contains('fs')?exitFs():enterFs();
+$('fexit').onclick=exitFs;
+$('fprev').onclick=()=>$('prev').click();
+$('fnext').onclick=()=>$('next').click();
+$('fplay').onclick=()=>$('play').click();
+$('fmir').onclick=()=>$('mir').click();
+$('frate').onclick=()=>{const rs=[.25,.5,.75,1];setRate(rs[(rs.indexOf(pref.rate)+1)%rs.length])};
 
 $('lesson').onchange=e=>pick(e.target.value);
 $('play').onclick=()=>{if(!ready)return;playing?player.pauseVideo():player.playVideo()};
@@ -252,6 +292,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}
   else if(e.key==='l'||e.key==='L')$('loop').click();
   else if(e.key==='m'||e.key==='M')$('mir').click();
+  else if(e.key==='f'||e.key==='F')$('fs').click();
   else if('1234'.includes(e.key)&&e.key)setRate([.25,.5,.75,1][+e.key-1]);
 });
 
