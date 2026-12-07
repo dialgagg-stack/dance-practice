@@ -72,12 +72,17 @@ kbd{font:12px Consolas,monospace;border:1px solid var(--line);border-radius:4px;
 .help{font-size:13px;color:var(--mut);margin-top:10px}
 .fsbar{display:none;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px}
 .fsbar .btn{min-height:44px;background:#2c2848;color:#fff;border-color:#4a4470}
-.stage.fs{position:fixed;inset:0;z-index:50;border-radius:0;padding:8px;background:#000;display:flex;flex-direction:column;justify-content:center;width:100vw;height:100vh;height:100dvh}
-.stage.fs .vid,.stage.fs .bar{width:min(100%,calc((100dvh - 86px)*16/9));margin-left:auto;margin-right:auto}
-.stage.fs .bar{height:16px;margin-top:6px}
-.stage.fs .tm{display:none}
-.stage.fs .fsbar{margin-top:6px}
-.stage.fs .fsbar{display:flex}
+.stage.fs{position:fixed;inset:0;z-index:50;border-radius:0;padding:0;background:#000;display:flex;flex-direction:column;justify-content:center;width:100vw;height:100vh;height:100dvh}
+.stage.fs .vid{width:min(100vw,calc(100dvh*16/9));margin:auto;border-radius:0}
+.stage.fs .bar,.stage.fs .tm{display:none}
+.stage.fs .fsbar{display:flex;position:absolute;left:0;right:0;bottom:0;margin:0;padding:12px;background:linear-gradient(#0000,#000d);opacity:0;pointer-events:none;transition:opacity .2s;z-index:3}
+.stage.fs.ui .fsbar{opacity:1;pointer-events:auto}
+.stage.fs .cap{opacity:0;transition:opacity .2s}
+.stage.fs.ui .cap{opacity:1}
+.tap{display:none;position:absolute;inset:0;z-index:2}
+.stage.fs .tap{display:block}
+#fshint{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#000b;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;z-index:4;pointer-events:none}
+.stage.fs.hint #fshint{display:block}
 body.fsl{overflow:hidden}
 @media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -98,7 +103,9 @@ body.fsl{overflow:hidden}
       </div>
       <div class="bar" id="bar" title="クリックでその位置へ"></div>
       <div class="tm"><span id="tnow">0:00</span><span id="tdur">0:00</span></div>
-      <div class="fsbar">
+      <div class="tap" id="tap" aria-hidden="true"></div>
+      <div id="fshint">画面をタップすると操作ボタンが出ます</div>
+      <div class="fsbar" id="fsbar">
         <button class="btn" id="fprev" aria-label="前のステップ">◀</button>
         <button class="btn" id="fplay">再生</button>
         <button class="btn" id="fnext" aria-label="次のステップ">▶</button>
@@ -248,13 +255,19 @@ window.onYouTubeIframeAPIReady=()=>{
 };
 
 // 全画面：使える端末では本物の全画面にし、使えない端末（iPhone など）では画面いっぱいに広げる
+// 全画面では動画だけを大きく出し、画面をタップしたときだけ操作ボタンとステップ名を3秒出す
+let uiT=null,hintT=null;
+function showUi(ms){const st=$('stage');st.classList.add('ui');clearTimeout(uiT);uiT=setTimeout(()=>st.classList.remove('ui'),ms||3000)}
+$('tap').onclick=()=>{const st=$('stage');if(st.classList.contains('ui')){clearTimeout(uiT);st.classList.remove('ui')}else showUi()};
+$('fsbar').addEventListener('click',()=>showUi());
 function enterFs(){
   const st=$('stage');st.classList.add('fs');document.body.classList.add('fsl');
+  st.classList.add('hint');clearTimeout(hintT);hintT=setTimeout(()=>st.classList.remove('hint'),2500);
   const rq=st.requestFullscreen||st.webkitRequestFullscreen;
   if(rq){try{const p=rq.call(st);if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}}
 }
 function exitFs(){
-  $('stage').classList.remove('fs');document.body.classList.remove('fsl');
+  $('stage').classList.remove('fs','ui','hint');document.body.classList.remove('fsl');
   const fe=document.fullscreenElement||document.webkitFullscreenElement;
   if(fe){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
   try{screen.orientation.unlock()}catch(e){}
