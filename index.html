@@ -74,11 +74,11 @@ kbd{font:12px Consolas,monospace;border:1px solid var(--line);border-radius:4px;
 .fsbar .btn{min-height:44px;background:#2c2848;color:#fff;border-color:#4a4470}
 .stage.fs{position:fixed;inset:0;z-index:50;border-radius:0;padding:0;background:#000;display:flex;flex-direction:column;justify-content:center;width:100vw;height:100vh;height:100dvh}
 .stage.fs .vid{width:min(100vw,calc(100dvh*16/9));margin:auto;border-radius:0}
-.stage.fs .bar,.stage.fs .tm{display:none}
-.stage.fs .fsbar{display:flex;position:absolute;left:0;right:0;bottom:0;margin:0;padding:12px;background:linear-gradient(#0000,#000d);opacity:0;pointer-events:none;transition:opacity .2s;z-index:3}
+.fsbtns{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#fsseek .bar{margin-top:0}
+.stage.fs .fsbar{display:flex;flex-direction:column;gap:6px;position:absolute;left:0;right:0;bottom:0;margin:0;padding:12px;background:linear-gradient(#0000,#000d);opacity:0;pointer-events:none;transition:opacity .2s;z-index:3}
 .stage.fs.ui .fsbar{opacity:1;pointer-events:auto}
-.stage.fs .cap{opacity:0;transition:opacity .2s}
-.stage.fs.ui .cap{opacity:1}
+.stage.fs .cap{display:none}
 .tap{display:none;position:absolute;inset:0;z-index:2}
 .stage.fs .tap{display:block}
 #fshint{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#000b;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;z-index:4;pointer-events:none}
@@ -106,12 +106,17 @@ body.fsl{overflow:hidden}
       <div class="tap" id="tap" aria-hidden="true"></div>
       <div id="fshint">画面をタップすると操作ボタンが出ます</div>
       <div class="fsbar" id="fsbar">
+        <div id="fsseek"></div>
+        <div class="fsbtns">
+        <button class="btn" id="fback">−5秒</button>
+        <button class="btn" id="ffwd">＋5秒</button>
         <button class="btn" id="fprev" aria-label="前のステップ">◀</button>
         <button class="btn" id="fplay">再生</button>
         <button class="btn" id="fnext" aria-label="次のステップ">▶</button>
         <button class="btn" id="frate" title="速さを切り替え">0.5倍</button>
         <button class="btn" id="fmir">鏡</button>
         <button class="btn" id="fexit">全画面を閉じる</button>
+        </div>
       </div>
     </div>
     <div class="ctl">
@@ -249,7 +254,7 @@ setInterval(()=>{
 
 window.onYouTubeIframeAPIReady=()=>{
   player=new YT.Player('yt',{videoId:L.video,playerVars:{rel:0,playsinline:1,modestbranding:1,controls:0,disablekb:1,origin:location.origin,start:Math.floor(L.steps[0]?.s||0)},
-    events:{onReady:()=>{ready=true;player.setPlaybackRate(pref.rate);drawBar();cap()},
+    events:{onReady:()=>{ready=true;try{player.unloadModule('captions');player.unloadModule('cc')}catch(e){}player.setPlaybackRate(pref.rate);drawBar();cap()},
       onStateChange:e=>{playing=e.data===1;$('play').textContent=$('fplay').textContent=playing?'停止':'再生'},
       onError:e=>{$('capn').textContent='動画を読み込めませんでした（エラー '+e.data+'）';$('capi').textContent='埋め込みが禁止された動画の可能性があります'}}});
 };
@@ -263,11 +268,13 @@ $('fsbar').addEventListener('click',()=>showUi());
 function enterFs(){
   const st=$('stage');st.classList.add('fs');document.body.classList.add('fsl');
   st.classList.add('hint');clearTimeout(hintT);hintT=setTimeout(()=>st.classList.remove('hint'),2500);
+  $('fsseek').append($('bar'),st.querySelector('.tm'));
   const rq=st.requestFullscreen||st.webkitRequestFullscreen;
   if(rq){try{const p=rq.call(st);if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}}
 }
 function exitFs(){
   $('stage').classList.remove('fs','ui','hint');document.body.classList.remove('fsl');
+  const tm=$('fsseek').querySelector('.tm');if(tm)$('vid').after($('bar'),tm);
   const fe=document.fullscreenElement||document.webkitFullscreenElement;
   if(fe){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
   try{screen.orientation.unlock()}catch(e){}
@@ -276,6 +283,9 @@ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement
 document.addEventListener('webkitfullscreenchange',()=>{if(!document.webkitFullscreenElement)exitFs()});
 $('fs').onclick=()=>$('stage').classList.contains('fs')?exitFs():enterFs();
 $('fexit').onclick=exitFs;
+const skip=d=>{if(ready)player.seekTo(Math.max(0,now()+d),true)};
+$('fback').onclick=()=>skip(-5);
+$('ffwd').onclick=()=>skip(5);
 $('fprev').onclick=()=>$('prev').click();
 $('fnext').onclick=()=>$('next').click();
 $('fplay').onclick=()=>$('play').click();
