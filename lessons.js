@@ -55,5 +55,29 @@ window.LESSONS = [
   { id: "2YIYvz6HB9I", title: "血、汗、涙 2 練習用（まゆころちん。フル・スロー）", video: "2YIYvz6HB9I",
     note: "解説で覚えたパートを、カウントだけで通して練習する動画です。区切りはまだ付けていません。", steps: one(297, "フル・スロー", "通しとスローで練習") },
   { id: "v8z1TtlY1no", title: "血、汗、涙 3 公式ダンス練習（BANGTANTV）", video: "v8z1TtlY1no",
-    note: "BTS公式のダンス練習動画です。最後はこれに合わせて踊ります。鏡モードで左右反転できます。区切りはまだ付けていません。", steps: one(217, "通し", "公式の振付を最初から最後まで") }
+    note: "BTS公式のダンス練習動画です。最後はこれに合わせて踊ります。鏡モードで左右反転できます。区切りはまだ付けていません。", steps: one(217, "通し", "公式の振付を最初から最後まで") },
+
+  // ── Lady Gaga「Applause」（振付：Richy Jackson、公式MVのダンス部分） ──
+  {
+    id: "KIBEsxCgE60",
+    title: "Applause 1 解説（Andrea Wilson・英語）",
+    video: "KIBEsxCgE60",
+    premirrored: true,
+    note: "公式MV（2:03〜）の振付を教える英語の解説です。この動画は最初から左右反転して撮られているので、鏡ボタンの効き方を自動で合わせています。区切りは YouTube の自動チャプターです。",
+    steps: [
+      { s: 0, e: 75.7, name: "導入", desc: "Introduction and overview" },
+      { s: 75.7, e: 240.1, name: "出だしの振付", desc: "Opening dance choreography" },
+      { s: 240.1, e: 434.7, name: "中盤の振付", desc: "Mid-section choreography" },
+      { s: 434.7, e: 542.5, name: "上半身とポーズ", desc: "Upper body and pose sequence" },
+      { s: 542.5, e: 749.3, name: "クラップとターン", desc: "Clapping and turning steps" },
+      { s: 749.3, e: 959, name: "最後の振付", desc: "Final sequence and outro" },
+      { s: 959, e: 1024, name: "通しで復習", desc: "Full routine recap" }
+    ]
+  },
+  { id: "pco91kroVgQ", title: "Applause 2 公式MV（Lady Gaga）", video: "pco91kroVgQ",
+    note: "公式のミュージックビデオです。振付は 2:03 ごろからのダンス部分です。",
+    steps: [
+      { s: 0, e: 123, name: "MVの前半", desc: "ダンス以外の場面が中心" },
+      { s: 123, e: 215, name: "ダンス部分", desc: "公式の振付（Richy Jackson）。解説で覚えたらここに合わせる" }
+    ] }
 ];
